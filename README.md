@@ -92,7 +92,7 @@ Administrators can:
 
 ### AI & Accessibility
 
-- Groq API (`llama-3.3-70b-versatile` via OpenAI-compatible SDK for low-latency spoken tutoring)
+- Groq API (`openai/gpt-oss-120b` via OpenAI-compatible SDK for low-latency spoken tutoring)
 - Web Speech API (SpeechRecognition & SpeechSynthesis)
 - Face Recognition (`face-api.js` 128-D descriptors)
 - Keyboard Shortcut Parity (`Alt+H`, `Alt+C`, `Alt+P`, `Alt+/`) & WCAG AAA High-Contrast Mode
@@ -106,7 +106,7 @@ flowchart LR
   User["Visually Impaired Learner / Teacher / Admin"] --> UI["React Frontend (Web Speech API + face-api.js)"]
   UI -->|JWT Bearer + HTTPS| API["Express 5 REST API (Helmet + Rate Limiting)"]
   API --> DB["MongoDB Atlas (Users, Courses, Quizzes, Progress, QuizAttempts)"]
-  API --> Groq["Groq LLM API (llama-3.3-70b-versatile)"]
+  API --> Groq["Groq LLM API (openai/gpt-oss-120b)"]
 ```
 
 ---
