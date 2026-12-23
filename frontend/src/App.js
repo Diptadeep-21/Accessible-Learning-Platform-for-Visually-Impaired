@@ -27,6 +27,7 @@ import {
   speak,
   setupSpacebarListening,
   removeSpacebarListening,
+  applyAccessibilityPrefs,
 } from "./utils/voiceUtils";
 
 // Base URL
@@ -205,8 +206,33 @@ const VoiceHandler = ({ setIsLoggedIn }) => {
     // ✅ Register ONCE — empty dependency array
     setupSpacebarListening(handleVoiceCommand);
 
+    // ✅ Keyboard shortcut parity (works on all browsers including Firefox/Safari)
+    const handleShortcut = (e) => {
+      if (!e.altKey) return;
+      const key = e.key.toLowerCase();
+      if (key === "h") {
+        e.preventDefault();
+        navigateRef.current("/");
+        speak("Navigating to home.");
+      } else if (key === "c") {
+        e.preventDefault();
+        const token = localStorage.getItem("token");
+        navigateRef.current(token ? "/courses" : "/login");
+        speak(token ? "Navigating to courses." : "Please log in first.");
+      } else if (key === "p") {
+        e.preventDefault();
+        navigateRef.current("/profile");
+        speak("Navigating to profile.");
+      } else if (key === "/") {
+        e.preventDefault();
+        handleVoiceCommand("help");
+      }
+    };
+    window.addEventListener("keydown", handleShortcut);
+
     return () => {
       removeSpacebarListening();
+      window.removeEventListener("keydown", handleShortcut);
     };
   }, []); // ← empty array — never re-registers
 
@@ -231,7 +257,43 @@ const App = () => {
     !!localStorage.getItem("token")
   );
 
-  const [speechReady, setSpeechReady] = useState(false);
+  const isStaffRoute =
+    typeof window !== "undefined" &&
+    (window.location.pathname.startsWith("/teacher-dashboard") ||
+      window.location.pathname.startsWith("/admin-dashboard") ||
+      window.location.pathname.startsWith("/secure-admin-login-portal-8392"));
+
+  const [speechReady, setSpeechReady] = useState(
+    () => isStaffRoute || sessionStorage.getItem("alp_speechReady") === "true"
+  );
+
+  // Apply persisted accessibility preferences on mount
+  useEffect(() => {
+    applyAccessibilityPrefs({
+      speechRate: localStorage.getItem("alp_speechRate") || 0.9,
+      speechPitch: localStorage.getItem("alp_speechPitch") || 1.0,
+      highContrast: localStorage.getItem("alp_highContrast") === "true",
+      fontScale: localStorage.getItem("alp_fontScale") || 1.0,
+    });
+  }, []);
+
+  // Global Axios 401 interceptor to handle expired JWTs cleanly
+  useEffect(() => {
+    const interceptorId = axios.interceptors.response.use(
+      (response) => response,
+      (error) => {
+        if (error.response?.status === 401 && localStorage.getItem("token")) {
+          localStorage.removeItem("token");
+          localStorage.removeItem("role");
+          localStorage.removeItem("username");
+          setIsLoggedIn(false);
+          speak("Your session has expired. Please log in again.");
+        }
+        return Promise.reject(error);
+      }
+    );
+    return () => axios.interceptors.response.eject(interceptorId);
+  }, []);
 
   /* ---------- ACCESSIBLE ACTIVATION GATE ---------- */
   // Browsers require a user gesture before audio can play, so this
@@ -239,7 +301,14 @@ const App = () => {
   // the accessibility details (keyboard + click + touch activation,
   // immediate screen-reader announcement, reduced-motion support).
   if (!speechReady) {
-    return <VoiceActivationGate onActivate={() => setSpeechReady(true)} />;
+    return (
+      <VoiceActivationGate
+        onActivate={() => {
+          sessionStorage.setItem("alp_speechReady", "true");
+          setSpeechReady(true);
+        }}
+      />
+    );
   }
 
   /* ---------- MAIN APP ---------- */

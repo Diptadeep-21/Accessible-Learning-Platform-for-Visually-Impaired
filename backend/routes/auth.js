@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const User = require('../models/User');
 const jwt = require('jsonwebtoken');
+const { protect } = require('../middleware/auth');
 require('dotenv').config();
 
 
@@ -233,17 +234,48 @@ router.post('/login', async (req, res) => {
   }
 });
 
-router.post('/create-admin', async (req, res) => {
-  const admin = new User({
-    username: "admin",
-    email: "admin@test.com",
-    password: "admin123",
-    role: "admin",
-    isApproved: true
-  });
-
-  await admin.save();
-  res.json({ message: "Admin created" });
-});
 // =====================
+// GET CURRENT USER PROFILE
+// =====================
+router.get('/me', protect, async (req, res) => {
+  try {
+    const user = await User.findById(req.user._id).select('-password -faceDescriptor');
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+    res.json(user);
+  } catch (err) {
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// =====================
+// UPDATE ACCESSIBILITY PREFERENCES
+// =====================
+router.put('/preferences', protect, async (req, res) => {
+  try {
+    const { speechRate, speechPitch, highContrast, fontScale } = req.body;
+    const user = await User.findById(req.user._id);
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    const current = user.accessibilityPreferences || {};
+    user.accessibilityPreferences = {
+      speechRate: speechRate !== undefined ? Math.min(2, Math.max(0.5, Number(speechRate))) : (current.speechRate ?? 0.9),
+      speechPitch: speechPitch !== undefined ? Math.min(2, Math.max(0.5, Number(speechPitch))) : (current.speechPitch ?? 1.0),
+      highContrast: highContrast !== undefined ? Boolean(highContrast) : (current.highContrast ?? false),
+      fontScale: fontScale !== undefined ? Math.min(1.6, Math.max(0.9, Number(fontScale))) : (current.fontScale ?? 1.0),
+    };
+
+    await user.save();
+    res.json({
+      message: 'Preferences updated',
+      accessibilityPreferences: user.accessibilityPreferences,
+    });
+  } catch (err) {
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
 module.exports = router;

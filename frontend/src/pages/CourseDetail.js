@@ -415,9 +415,17 @@ const CourseDetail = () => {
       try {
         axios.defaults.headers.common["Authorization"] =
           `Bearer ${localStorage.getItem("token")}`;
-        const res = await axios.get(`${process.env.REACT_APP_API}/api/courses/${id}`);
-        setCourse(res.data);
-        setCurrent(0);
+        const [res, progRes] = await Promise.all([
+          axios.get(`${process.env.REACT_APP_API}/api/courses/${id}`),
+          axios.get(`${process.env.REACT_APP_API}/api/progress/${id}`).catch(() => ({ data: { lastModuleIndex: 0 } })),
+        ]);
+        const courseData = res.data;
+        const savedIdx = progRes.data?.lastModuleIndex || 0;
+        const maxIdx = Math.max(0, (courseData.modules?.length || 1) - 1);
+        const startIdx = Math.min(savedIdx, maxIdx);
+        setCourse(courseData);
+        setCurrent(startIdx);
+        currentRef.current = startIdx;
         setLoading(false);
       } catch {
         setLoading(false);
@@ -426,6 +434,18 @@ const CourseDetail = () => {
     };
     fetchCourse();
   }, [id]);
+
+  /* ── persist module progress ── */
+  useEffect(() => {
+    if (!course || !course.modules || course.modules.length === 0) return;
+    axios
+      .put(
+        `${process.env.REACT_APP_API}/api/progress/${id}`,
+        { moduleIndex: current, completed: true },
+        { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } }
+      )
+      .catch(() => {});
+  }, [course, current, id]);
 
   /* ── orientation ── */
   const speakOrientation = (courseData) => {
@@ -486,8 +506,11 @@ const CourseDetail = () => {
           );
         } else if (action === "where") {
           speak(`You are in the AI assistant for module ${curNow + 1} of ${c.title}.`);
+        } else if (transcript && transcript.trim().length > 2) {
+          speak("Asking AI tutor.");
+          aiHandler?.("ask", transcript.trim());
         } else {
-          speak("Say summarize, explain, example, or back.");
+          speak("Say summarize, explain, example, ask any question, or back.");
         }
         return;
       }

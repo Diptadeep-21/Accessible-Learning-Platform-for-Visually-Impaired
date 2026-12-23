@@ -511,7 +511,7 @@ const QuizPage = () => {
     );
   }, []);
 
-  /* ── finish quiz — unchanged ── */
+  /* ── finish quiz ── */
   const finishQuiz = useCallback(() => {
     setCompleted(true);
     const total      = quizRef.current.questions.length;
@@ -520,13 +520,22 @@ const QuizPage = () => {
     const feedback   = percent >= 80 ? "Excellent performance."
                      : percent >= 60 ? "Good job."
                      : "Keep practicing.";
+
+    axios
+      .post(
+        `${process.env.REACT_APP_API}/api/quizzes/${id}/attempt`,
+        { score: finalScore },
+        { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } }
+      )
+      .catch(() => {});
+
     speak(
       `Quiz completed. ` +
       `You scored ${finalScore} out of ${total}. ` +
       `${feedback} ` +
       `Say home to return to courses.`
     );
-  }, []);
+  }, [id]);
 
   /* ── next question — unchanged ── */
   const nextQuestion = useCallback(() => {

@@ -92,10 +92,22 @@ Administrators can:
 
 ### AI & Accessibility
 
-- OpenAI API
-- Web Speech API
-- Speech Synthesis API
-- Face Recognition
+- Groq API (`llama-3.3-70b-versatile` via OpenAI-compatible SDK for low-latency spoken tutoring)
+- Web Speech API (SpeechRecognition & SpeechSynthesis)
+- Face Recognition (`face-api.js` 128-D descriptors)
+- Keyboard Shortcut Parity (`Alt+H`, `Alt+C`, `Alt+P`, `Alt+/`) & WCAG AAA High-Contrast Mode
+
+---
+
+## System Architecture
+
+```mermaid
+flowchart LR
+  User["Visually Impaired Learner / Teacher / Admin"] --> UI["React Frontend (Web Speech API + face-api.js)"]
+  UI -->|JWT Bearer + HTTPS| API["Express 5 REST API (Helmet + Rate Limiting)"]
+  API --> DB["MongoDB Atlas (Users, Courses, Quizzes, Progress, QuizAttempts)"]
+  API --> Groq["Groq LLM API (llama-3.3-70b-versatile)"]
+```
 
 ---
 
@@ -352,7 +364,9 @@ cd Accessible-Learning-Platform-for-Visually-Impaired
 
 ```bash
 cd backend
+cp .env.example .env
 npm install
+npm run seed   # Optional: seeds initial admin using ADMIN_PASSWORD from .env
 npm start
 ```
 
@@ -360,8 +374,25 @@ npm start
 
 ```bash
 cd frontend
+cp .env.example .env
 npm install
 npm start
+```
+
+### Docker (Full Stack)
+
+```bash
+docker compose up --build
+```
+
+### Running Tests
+
+```bash
+# Backend API & security tests
+cd backend && npm test
+
+# Frontend unit & accessibility tests
+cd frontend && npm test -- --watchAll=false
 ```
 
 ---

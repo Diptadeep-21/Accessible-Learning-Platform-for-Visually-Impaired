@@ -349,12 +349,13 @@ const CourseList = () => {
   const [quizIndex, setQuizIndex]       = useState(0);
   const [loadingData, setLoadingData]   = useState(true);
 
-  const indexRef      = useRef(0);
-  const quizModeRef   = useRef(null);
-  const activeQuizRef = useRef([]);
-  const coursesRef    = useRef([]);
-  const quizzesRef    = useRef([]);
-  const quizIndexRef  = useRef(0);
+  const indexRef       = useRef(0);
+  const quizModeRef    = useRef(null);
+  const activeQuizRef  = useRef([]);
+  const coursesRef     = useRef([]);
+  const quizzesRef     = useRef([]);
+  const quizIndexRef   = useRef(0);
+  const progressMapRef = useRef({});
 
   const navigate = useNavigate();
 
@@ -429,12 +430,19 @@ const CourseList = () => {
       try {
         axios.defaults.headers.common["Authorization"] =
           `Bearer ${localStorage.getItem("token")}`;
-        const [courseRes, quizRes] = await Promise.all([
+        const [courseRes, quizRes, progRes] = await Promise.all([
           axios.get(`${process.env.REACT_APP_API}/api/courses`),
           axios.get(`${process.env.REACT_APP_API}/api/quizzes`),
+          axios.get(`${process.env.REACT_APP_API}/api/progress`).catch(() => ({ data: [] })),
         ]);
         const approvedCourses = courseRes.data.filter((c) => c.isApproved);
         const approvedQuizzes = quizRes.data.filter((q) => q.isApproved);
+        const pMap = {};
+        (progRes.data || []).forEach((p) => {
+          const cid = p.course?._id || p.course;
+          if (cid) pMap[cid] = p;
+        });
+        progressMapRef.current = pMap;
         setCourses(approvedCourses);
         setQuizzes(approvedQuizzes);
         setLoadingData(false);
@@ -561,9 +569,20 @@ const CourseList = () => {
         case "help":
           speakHelp();
           break;
-        case "progress":
-          speak(`Progress tracking coming soon for ${currentCourse.title}.`);
+        case "progress": {
+          const p = progressMapRef.current[currentCourse._id];
+          const totalMods = currentCourse.modules?.length || 0;
+          const doneMods = p?.completedModules?.length || 0;
+          const pct = totalMods > 0 ? Math.round((doneMods / totalMods) * 100) : 0;
+          if (doneMods === 0) {
+            speak(`You have not started ${currentCourse.title} yet. Say open to begin.`);
+          } else {
+            speak(
+              `In ${currentCourse.title}, you have completed ${doneMods} of ${totalMods} modules, which is ${pct} percent.`
+            );
+          }
           break;
+        }
         default:
           speak(`Command not recognized. Say help to hear available commands.`);
       }

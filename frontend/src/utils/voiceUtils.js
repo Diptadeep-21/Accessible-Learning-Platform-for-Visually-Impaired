@@ -61,11 +61,31 @@ const _doSpeak = (text, onEnd) => {
   window.speechSynthesis.cancel();
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = "en-US";
-  utterance.rate = 0.9;
-  utterance.pitch = 1;
+  const savedRate = parseFloat(localStorage.getItem("alp_speechRate"));
+  const savedPitch = parseFloat(localStorage.getItem("alp_speechPitch"));
+  utterance.rate = Number.isFinite(savedRate) ? savedRate : 0.9;
+  utterance.pitch = Number.isFinite(savedPitch) ? savedPitch : 1;
   utterance.volume = 1;
   utterance.onend = onEnd;
   window.speechSynthesis.speak(utterance);
+};
+
+export const applyAccessibilityPrefs = (prefs) => {
+  if (!prefs) return;
+  if (prefs.speechRate !== undefined) {
+    localStorage.setItem("alp_speechRate", String(prefs.speechRate));
+  }
+  if (prefs.speechPitch !== undefined) {
+    localStorage.setItem("alp_speechPitch", String(prefs.speechPitch));
+  }
+  if (prefs.highContrast !== undefined) {
+    localStorage.setItem("alp_highContrast", String(Boolean(prefs.highContrast)));
+    document.documentElement.classList.toggle("alp-high-contrast", Boolean(prefs.highContrast));
+  }
+  if (prefs.fontScale !== undefined) {
+    localStorage.setItem("alp_fontScale", String(prefs.fontScale));
+    document.documentElement.style.fontSize = `${Math.round(Number(prefs.fontScale) * 16)}px`;
+  }
 };
 
 const flushQueue = () => {

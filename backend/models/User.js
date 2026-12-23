@@ -54,6 +54,13 @@ const userSchema = new mongoose.Schema({
     default: function () {
       return this.role === 'student';
     }
+  },
+
+  accessibilityPreferences: {
+    speechRate: { type: Number, default: 0.9, min: 0.5, max: 2.0 },
+    speechPitch: { type: Number, default: 1.0, min: 0.5, max: 2.0 },
+    highContrast: { type: Boolean, default: false },
+    fontScale: { type: Number, default: 1.0, min: 0.9, max: 1.6 }
   }
 
 }, { timestamps: true });

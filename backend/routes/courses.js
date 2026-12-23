@@ -77,9 +77,12 @@ router.post('/', protect, teacherOnly, async (req, res) => {
       description,
       category,
       difficulty,
-      modules,
-      quizzes
+      modules
     } = req.body;
+
+    if (!title || !Array.isArray(modules) || modules.length === 0) {
+      return res.status(400).json({ error: 'Title and at least one module are required' });
+    }
 
     const course = new Course({
       title,
@@ -87,9 +90,8 @@ router.post('/', protect, teacherOnly, async (req, res) => {
       category,
       difficulty,
       modules,
-      quizzes,
       teacher: req.user.id,
-      isApproved: false // optional if you want course-level approval later
+      isApproved: false
     });
 
     await course.save();

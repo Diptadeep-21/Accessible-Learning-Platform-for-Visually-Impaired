@@ -203,12 +203,13 @@ const styles = {
    AI ASSISTANT COMPONENT
 ════════════════════════════════════════ */
 export default function AIAssistant({ moduleText, setAIHandler }) {
-  const [response,       setResponse]       = useState("");
-  const [loading,        setLoading]        = useState(false);
-  const [activeAction,   setActiveAction]   = useState(null); // tracks which btn is active
+  const [response, setResponse] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [activeAction, setActiveAction] = useState(null);
+  const [question, setQuestion] = useState("");
 
-  /* ── main handler — unchanged logic ── */
-  const handleAction = useCallback(async (action) => {
+  /* ── main handler (supports preset actions + conversational Q&A) ── */
+  const handleAction = useCallback(async (action, customQuestion = "") => {
     try {
       if (!moduleText) {
         speak("No module content available");
@@ -220,17 +221,23 @@ export default function AIAssistant({ moduleText, setAIHandler }) {
       speak("Processing, please wait");
 
       const res = await fetch(`${process.env.REACT_APP_API}/api/ai/process`, {
-        method:  "POST",
-        headers: { "Content-Type": "application/json" },
-        body:    JSON.stringify({ content: moduleText, action }),
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${localStorage.getItem("token")}`,
+        },
+        body: JSON.stringify({
+          content: moduleText,
+          action,
+          ...(action === "ask" ? { question: customQuestion } : {}),
+        }),
       });
 
       const data = await res.json();
-      if (!data.success) throw new Error();
+      if (!res.ok || !data.success) throw new Error(data.message || "AI error");
 
       setResponse(data.data);
       speak(data.data);
-
     } catch {
       speak("AI request failed. Please try again.");
       setResponse("");
@@ -239,6 +246,14 @@ export default function AIAssistant({ moduleText, setAIHandler }) {
       setLoading(false);
     }
   }, [moduleText]);
+
+  const handleQuestionSubmit = (e) => {
+    e.preventDefault();
+    if (!question.trim() || loading) return;
+    const q = question.trim();
+    setQuestion("");
+    handleAction("ask", q);
+  };
 
   /* ── register handler to parent — unchanged ── */
   useEffect(() => {
@@ -326,6 +341,45 @@ export default function AIAssistant({ moduleText, setAIHandler }) {
             <p style={styles.responseBody}>{response}</p>
           </div>
         )}
+
+        {/* ── Ask a follow-up question ── */}
+        <form onSubmit={handleQuestionSubmit} style={{ display: "flex", gap: "8px" }}>
+          <input
+            type="text"
+            value={question}
+            onChange={(e) => setQuestion(e.target.value)}
+            placeholder="Ask a question about this module (or speak while holding Space)..."
+            aria-label="Ask AI a question about this module"
+            disabled={loading}
+            style={{
+              flex: 1,
+              padding: "11px 14px",
+              borderRadius: T.radius,
+              border: `1px solid ${T.border}`,
+              background: T.surface,
+              color: T.textPri,
+              fontSize: "13px",
+              fontFamily: T.font,
+            }}
+          />
+          <button
+            type="submit"
+            disabled={loading || !question.trim()}
+            style={{
+              padding: "11px 18px",
+              borderRadius: T.radius,
+              border: "none",
+              background: T.accent,
+              color: "#ffffff",
+              fontSize: "13px",
+              fontWeight: 600,
+              cursor: loading || !question.trim() ? "not-allowed" : "pointer",
+              opacity: loading || !question.trim() ? 0.6 : 1,
+            }}
+          >
+            Ask
+          </button>
+        </form>
 
         {/* ── Voice hint ── */}
         <div style={styles.voiceHint} aria-hidden="true">

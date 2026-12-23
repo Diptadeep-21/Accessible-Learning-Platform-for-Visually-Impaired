@@ -2,6 +2,7 @@ const express = require("express");
 const router = express.Router();
 
 const Quiz = require("../models/Quiz");
+const QuizAttempt = require("../models/QuizAttempt");
 const User = require("../models/User");
 
 const { protect, teacherOnly } = require("../middleware/auth");
@@ -144,6 +145,81 @@ router.get("/pending", protect, async (req, res) => {
 
   res.json(quizzes);
 
+});
+
+router.get("/attempts/my", protect, async (req, res) => {
+  try {
+    const attempts = await QuizAttempt.find({ user: req.user._id })
+      .populate("quiz", "title")
+      .populate("course", "title")
+      .sort({ createdAt: -1 })
+      .limit(50);
+
+    res.json(attempts);
+  } catch (err) {
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+router.post("/:id/attempt", protect, async (req, res) => {
+  try {
+    const quiz = await Quiz.findById(req.params.id);
+    if (!quiz) {
+      return res.status(404).json({ error: "Quiz not found" });
+    }
+
+    const totalQuestions = quiz.questions.length;
+    const rawScore = Number(req.body.score);
+
+    if (!Number.isFinite(rawScore) || rawScore < 0 || rawScore > totalQuestions) {
+      return res.status(400).json({ error: "Invalid score" });
+    }
+
+    const percentage = totalQuestions > 0 ? Math.round((rawScore / totalQuestions) * 100) : 0;
+
+    const attempt = new QuizAttempt({
+      user: req.user._id,
+      quiz: quiz._id,
+      course: quiz.course,
+      score: rawScore,
+      totalQuestions,
+      percentage,
+    });
+
+    await attempt.save();
+    res.status(201).json(attempt);
+  } catch (err) {
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+router.get("/:id/analytics", protect, teacherOnly, async (req, res) => {
+  try {
+    const quiz = await Quiz.findById(req.params.id);
+    if (!quiz) {
+      return res.status(404).json({ error: "Quiz not found" });
+    }
+
+    if (quiz.teacher.toString() !== req.user.id && req.user.role !== "admin") {
+      return res.status(403).json({ error: "Not authorized" });
+    }
+
+    const attempts = await QuizAttempt.find({ quiz: quiz._id });
+    const totalAttempts = attempts.length;
+    const avgPercentage =
+      totalAttempts > 0
+        ? Math.round(attempts.reduce((sum, a) => sum + a.percentage, 0) / totalAttempts)
+        : 0;
+
+    res.json({
+      quizId: quiz._id,
+      title: quiz.title,
+      totalAttempts,
+      avgPercentage,
+    });
+  } catch (err) {
+    res.status(500).json({ error: "Server error" });
+  }
 });
 
 router.get("/:id", protect, async (req, res) => {

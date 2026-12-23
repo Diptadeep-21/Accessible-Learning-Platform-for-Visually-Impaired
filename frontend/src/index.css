@@ -26,3 +26,24 @@ code {
   0% { transform: rotate(0deg); }
   100% { transform: rotate(360deg); }
 }
+
+/* Global accessible focus ring */
+*:focus-visible {
+  outline: 3px solid #5b52e8;
+  outline-offset: 2px;
+}
+
+/* High-contrast accessibility mode (WCAG AAA) */
+html.alp-high-contrast body {
+  background: #000000 !important;
+  color: #ffffff !important;
+}
+
+html.alp-high-contrast *:focus-visible {
+  outline: 3px solid #ffff00;
+}
+
+html.alp-high-contrast a,
+html.alp-high-contrast button {
+  border-color: #ffff00 !important;
+}
