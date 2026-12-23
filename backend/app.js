@@ -1,7 +1,7 @@
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
-const rateLimit = require('express-rate-limit');
+const { rateLimit } = require('express-rate-limit');
 
 const authRoutes = require('./routes/auth');
 const courseRoutes = require('./routes/courses');
@@ -11,6 +11,9 @@ const quizRoutes = require('./routes/quizzes');
 const progressRoutes = require('./routes/progress');
 
 const app = express();
+
+// Trust first proxy (required on Render / Vercel / reverse proxies for express-rate-limit)
+app.set('trust proxy', 1);
 
 // Security headers
 app.use(helmet());
