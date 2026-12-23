@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import axios from "axios";
 import { speak } from "../utils/voiceUtils";
 
 /* ─────────────────────────────────────────
@@ -204,6 +205,7 @@ const styles = {
 ════════════════════════════════════════ */
 export default function AIAssistant({ moduleText, setAIHandler }) {
   const [response, setResponse] = useState("");
+  const [errorMsg, setErrorMsg] = useState("");
   const [loading, setLoading] = useState(false);
   const [activeAction, setActiveAction] = useState(null);
   const [question, setQuestion] = useState("");
@@ -216,30 +218,45 @@ export default function AIAssistant({ moduleText, setAIHandler }) {
         return;
       }
 
+      const token = localStorage.getItem("token");
+      if (!token) {
+        setErrorMsg("Session expired. Please log in again.");
+        speak("Your session has expired. Please log in again.");
+        return;
+      }
+
       setLoading(true);
+      setErrorMsg("");
       setActiveAction(action);
       speak("Processing, please wait");
 
-      const res = await fetch(`${process.env.REACT_APP_API}/api/ai/process`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${localStorage.getItem("token")}`,
-        },
-        body: JSON.stringify({
+      const res = await axios.post(
+        `${process.env.REACT_APP_API}/api/ai/process`,
+        {
           content: moduleText,
           action,
           ...(action === "ask" ? { question: customQuestion } : {}),
-        }),
-      });
+        },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
 
-      const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.message || "AI error");
+      const data = res.data;
+      if (!data?.success) throw new Error(data?.message || "AI error");
 
       setResponse(data.data);
       speak(data.data);
-    } catch {
-      speak("AI request failed. Please try again.");
+    } catch (err) {
+      const status = err.response?.status;
+      const msg =
+        status === 401
+          ? "Session expired. Please log in again."
+          : err.response?.data?.message || "AI request failed. Please try again.";
+      setErrorMsg(msg);
+      speak(msg);
       setResponse("");
       setActiveAction(null);
     } finally {
@@ -339,6 +356,23 @@ export default function AIAssistant({ moduleText, setAIHandler }) {
 
             {/* Response text */}
             <p style={styles.responseBody}>{response}</p>
+          </div>
+        )}
+
+        {errorMsg && !loading && (
+          <div
+            role="alert"
+            style={{
+              padding: "12px 16px",
+              borderRadius: T.radius,
+              background: T.danger + "12",
+              border: `1px solid ${T.danger}40`,
+              color: T.danger,
+              fontSize: "13px",
+              fontWeight: 500,
+            }}
+          >
+            {errorMsg}
           </div>
         )}
 

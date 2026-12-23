@@ -182,6 +182,25 @@ export const removeSpacebarListening = () => {
 };
 
 // ---------------- GLOBAL SPACEBAR HANDLER ----------------
+const playMicCue = (freq = 660, duration = 0.09) => {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(freq, ctx.currentTime);
+    gain.gain.setValueAtTime(0.18, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+    osc.start(ctx.currentTime);
+    osc.stop(ctx.currentTime + duration);
+    osc.onended = () => ctx.close();
+  } catch (e) {}
+};
+
 export const setupSpacebarListening = (onVoiceCommand) => {
   // Remove existing listeners first
   removeSpacebarListening();
@@ -206,9 +225,8 @@ export const setupSpacebarListening = (onVoiceCommand) => {
 
       if (!spacebarPressed) {
         spacebarPressed = true;
-
-        speak("Speak now");
-
+        window.speechSynthesis.cancel();
+        playMicCue(660, 0.09);
         startListening(onVoiceCommand);
       }
     }

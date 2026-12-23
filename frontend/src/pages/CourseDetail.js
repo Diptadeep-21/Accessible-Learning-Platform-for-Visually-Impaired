@@ -382,7 +382,7 @@ const normalizeCommand = (cmd) => {
   if (c.includes("where")) return "where";
   if (c.includes("assistant") || c.includes("ai")) return "ai";
   if (c.includes("back")) return "back";
-  if (c.includes("summarize") || c.includes("summarise") || c.includes("summary")) return "summarize";
+  if (c.includes("summarize") || c.includes("summarise") || c.includes("summary") || c === "sum") return "summarize";
   if (c.includes("explain") || c.includes("simple") || c.includes("easy")) return "simple";
   if (c.includes("example") || c.includes("real") || c.includes("instance")) return "example";
   return "unknown";
@@ -506,7 +506,11 @@ const CourseDetail = () => {
           );
         } else if (action === "where") {
           speak(`You are in the AI assistant for module ${curNow + 1} of ${c.title}.`);
-        } else if (transcript && transcript.trim().length > 2) {
+        } else if (
+          transcript &&
+          transcript.trim().length > 3 &&
+          transcript.trim().toLowerCase() !== "speak now"
+        ) {
           speak("Asking AI tutor.");
           aiHandler?.("ask", transcript.trim());
         } else {
